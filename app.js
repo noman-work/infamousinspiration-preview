@@ -88,10 +88,45 @@ var II = {
     f.addEventListener('focusout', function (e) { if (e.relatedTarget && !f.contains(e.relatedTarget)) box.hidden = true; });
   });
   // the menu for phones, and the sticky header: 1 low row after some scrolling
-  var mm = $('#mm'); $('[data-mm]').onclick = function () { mm.showModal(); };
-  mm.addEventListener('click', function (e) { if (e.target.closest('[data-close],a')) mm.close(); });
+  // It slides in from the right and out again. Close it with the button, the dark area, Escape or a swipe to the right.
+  var mm = $('#mm'), calm = window.matchMedia('(prefers-reduced-motion:reduce)').matches, closing = 0;
+  function openMenu() { clearTimeout(closing); mm.style.transform = ''; if (!mm.open) mm.showModal(); mm.getBoundingClientRect(); mm.classList.add('in'); }
+  function shutMenu(now) { clearTimeout(closing); mm.classList.remove('in'); mm.style.transform = ''; if (now || calm) { if (mm.open) mm.close(); } else closing = setTimeout(function () { if (mm.open) mm.close(); }, 280); }
+  $('[data-mm]').onclick = openMenu;
+  mm.addEventListener('cancel', function (e) { e.preventDefault(); shutMenu(); });
+  mm.addEventListener('click', function (e) { if (e.target === mm || e.target.closest('[data-close],a')) shutMenu(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) shutMenu(true); });
+  (function () { // swipe
+    var x0, y0, dx = 0, side = null;
+    mm.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; side = null; }, { passive: true });
+    mm.addEventListener('touchmove', function (e) {
+      var x = e.touches[0].clientX - x0, y = e.touches[0].clientY - y0;
+      if (side === null && Math.abs(x) + Math.abs(y) > 10) side = Math.abs(x) > Math.abs(y) * 1.4;
+      if (side) { dx = Math.max(0, x); mm.classList.add('drag'); mm.style.transform = 'translateX(' + dx + 'px)'; }
+    }, { passive: true });
+    function end() { if (!mm.classList.contains('drag')) return; mm.classList.remove('drag'); mm.getBoundingClientRect(); if (dx > 70) shutMenu(); else mm.style.transform = ''; }
+    mm.addEventListener('touchend', end); mm.addEventListener('touchcancel', end);
+  })();
+  // the groups open and close softly, 1 at a time
+  $$('details', mm).forEach(function (d) { d.removeAttribute('name'); });
+  function fold(d, open) {
+    var u = $('ul', d), from = d.open ? u.offsetHeight : 0;
+    if (d.anim) d.anim.cancel();
+    d.classList.toggle('on', open); if (open) d.open = true;
+    if (calm || !u.animate) { d.open = open; return; }
+    u.style.overflow = 'hidden';
+    var full = u.scrollHeight, a = d.anim = u.animate([{ height: from + 'px', opacity: open ? 0 : 1 }, { height: (open ? full : 0) + 'px', opacity: open ? 1 : 0 }], { duration: 260, easing: 'cubic-bezier(.25,.8,.3,1)' });
+    a.onfinish = function () {
+      d.anim = null; u.style.overflow = ''; d.open = open; if (!open) return;
+      var top = $('summary', d).getBoundingClientRect().top, h = $('.mm-h', mm).offsetHeight; if (top < h) mm.scrollBy({ top: top - h, behavior: 'smooth' });
+    };
+  }
+  $$('summary', mm).forEach(function (s) { s.addEventListener('click', function (e) {
+    e.preventDefault(); var d = s.parentNode, open = !d.classList.contains('on');
+    $$('details.on', mm).forEach(function (o) { if (o !== d) fold(o, false); }); fold(d, open);
+  }); });
   var head = $('.head'), slim = false; function onScroll() { var y = window.scrollY, on = slim ? y > 60 : y > 150; if (on !== slim) { slim = on; head.classList.toggle('slim', on); $('#hq').placeholder = on && innerWidth < 900 ? 'Search' : 'Person, film, team or quote'; } } window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
-  window.addEventListener('resize', function () { if (innerWidth >= 1180 && mm.open) mm.close(); if (innerWidth < 1180) closeMenu(); });
+  window.addEventListener('resize', function () { if (innerWidth >= 1180 && mm.open) shutMenu(true); if (innerWidth < 1180) closeMenu(); });
   // the live shop searches at /?s=word : send that address to the search page
   var U = new URLSearchParams(location.search); if (document.body.classList.contains('home') && U.get('s')) location.replace(R + 'search/index.html?q=' + encodeURIComponent(U.get('s')));
 
