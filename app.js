@@ -78,7 +78,7 @@ var II = {
   document.addEventListener('click', function (e) { if (!menu.hidden && !e.target.closest('.menu,.menu-b')) closeMenu(); $$('.sugg').forEach(function (s) { if (!s.parentNode.contains(e.target)) s.hidden = true; }); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!menu.hidden) { closeMenu(); mb.focus(); } $$('.sugg').forEach(function (s) { s.hidden = true; }); } });
   $$('[data-find]').forEach(function (f) {
-    var i = $('input', f), box = $('.sugg', f), live = !!$('[data-list*="search"]') && f.closest('main');
+    var i = $('input', f), box = $('.sugg', f), live = !!$('[data-list*="search"]');
     i.addEventListener('input', function () {
       if (live) return; var q = i.value.trim(); if (q.length < 2) { box.hidden = true; return; }
       var r = search(q), gs = D.C.filter(function (c) { return c[3] && c[0] !== 'shop-all' && norm(c[1]).split(' ').some(function (w) { return w.indexOf(norm(q)) === 0; }); }).slice(0, 3);
@@ -87,12 +87,17 @@ var II = {
     i.addEventListener('focus', function () { if (box.innerHTML && i.value.trim().length > 1 && !live) box.hidden = false; });
     f.addEventListener('focusout', function (e) { if (e.relatedTarget && !f.contains(e.relatedTarget)) box.hidden = true; });
   });
+  // the menu for phones, and the sticky header: 1 low row after some scrolling
+  var mm = $('#mm'); $('[data-mm]').onclick = function () { mm.showModal(); };
+  mm.addEventListener('click', function (e) { if (e.target.closest('[data-close],a')) mm.close(); });
+  var head = $('.head'), slim = false; function onScroll() { var y = window.scrollY, on = slim ? y > 60 : y > 150; if (on !== slim) { slim = on; head.classList.toggle('slim', on); $('#hq').placeholder = on && innerWidth < 900 ? 'Search' : 'Person, film, team or quote'; } } window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  window.addEventListener('resize', function () { if (innerWidth >= 1180 && mm.open) mm.close(); if (innerWidth < 1180) closeMenu(); });
   // the live shop searches at /?s=word : send that address to the search page
   var U = new URLSearchParams(location.search); if (document.body.classList.contains('home') && U.get('s')) location.replace(R + 'search/index.html?q=' + encodeURIComponent(U.get('s')));
 
   // ---- lists
   var box = $('[data-list]'); if (box) (function () {
-    var base = JSON.parse(box.dataset.list), form = $('[data-filters]'), grid = $('[data-grid]'), shown = 24, big = base.search && $('#sq'), fq = $('#fq');
+    var base = JSON.parse(box.dataset.list), form = $('[data-filters]'), grid = $('[data-grid]'), shown = 24, big = base.search && $('#hq'), fq = $('#fq');
     var all = P.filter(function (p) { return (!base.cat || p.cats.indexOf(CX[base.cat]) >= 0) && (!base.tag || (' ' + p.words + ' ').indexOf(' ' + base.tag + ' ') >= 0); });
     if (base.search) { fq.closest('.f').hidden = true; big.value = U.get('q') || ''; }
     ['group', 'topic', 'sort', 'q'].forEach(function (k) { if (form[k] && U.get(k) && !(k === 'q' && base.search)) form[k].value = U.get(k); });
